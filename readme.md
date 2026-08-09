@@ -1,5 +1,5 @@
-# Notes
-Basic notes app PWA: https://my-kiwi.github.io/world-makers
+# World makers
+A shared planet. Sculpt land, forests and mountains above a living ocean, together with strangers. https://my-kiwi.github.io/world-makers
 
 ## Install the PWA
 ### Apple iOS
