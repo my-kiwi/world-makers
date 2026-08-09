@@ -1,17 +1,911 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📝</text></svg>" />
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📝</text></svg>'" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Notes</title>
-    <link rel="stylesheet" href="./styles.css">
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="./src/main.ts"></script>
-  </body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Worldmakers</title>
+<meta name="description" content="A shared planet. Sculpt land, forests and mountains above a living ocean, together with strangers.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+
+
+<style>
+  :root{
+    --void:   #05060f;
+    --sun:    #FFB454;
+    --ice:    #6FE3D0;
+    --ui:     rgba(8,10,22,0.6);
+    --ui-line:rgba(255,255,255,0.12);
+    --ink:    #ECEEF8;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background:var(--void);
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    -webkit-user-select:none; user-select:none;
+    touch-action:none;
+  }
+  canvas{ position:fixed; inset:0; display:block; }
+
+  .topbar{
+    position:fixed; top:0; left:0; right:0;
+    display:flex; align-items:flex-start; justify-content:space-between;
+    padding:22px 26px;
+    pointer-events:none;
+    z-index:5;
+  }
+  .brand{
+    font-family:'Cinzel', serif;
+    font-weight:600;
+    font-size:22px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--ink);
+    text-shadow:0 0 22px rgba(255,180,84,0.35);
+  }
+  .brand small{
+    display:block;
+    font-family:'JetBrains Mono', monospace;
+    font-weight:400;
+    font-size:10.5px;
+    letter-spacing:1.5px;
+    text-transform:none;
+    color:var(--ice);
+    opacity:0.75;
+    margin-top:4px;
+  }
+  .status{ display:flex; align-items:center; gap:12px; pointer-events:auto; }
+  .stargazers{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px; letter-spacing:0.4px;
+    color:var(--ink); opacity:0.6;
+  }
+  .icon-btn{
+    width:38px; height:38px; border-radius:50%;
+    border:1px solid var(--ui-line);
+    background:var(--ui);
+    backdrop-filter:blur(6px);
+    color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    transition:border-color 0.2s ease, background 0.2s ease;
+  }
+  .icon-btn:hover{ border-color:var(--sun); background:rgba(255,180,84,0.1); }
+  .icon-btn svg{ width:17px; height:17px; }
+
+  .hint{
+    position:fixed; top:96px; left:50%; transform:translateX(-50%);
+    font-family:'Inter',sans-serif;
+    font-size:12.5px; letter-spacing:0.2px;
+    color:var(--ink); opacity:0.5;
+    text-align:center;
+    pointer-events:none;
+    z-index:5;
+    max-width:80vw;
+  }
+
+  .toolbar{
+    position:fixed; bottom:26px; left:50%; transform:translateX(-50%);
+    display:flex; gap:8px;
+    padding:10px; border-radius:18px;
+    background:var(--ui);
+    border:1px solid var(--ui-line);
+    backdrop-filter:blur(10px);
+    z-index:6;
+    box-shadow:0 20px 50px rgba(0,0,0,0.4);
+  }
+  .tool{
+    width:52px; height:52px; border-radius:12px;
+    background:rgba(255,255,255,0.03);
+    border:1px solid transparent;
+    color:var(--ink);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    transition:background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .tool svg{ width:19px; height:19px; }
+  .tool span{ font-size:8.5px; letter-spacing:0.5px; text-transform:uppercase; opacity:0.7; }
+  .tool:hover{ background:rgba(255,255,255,0.07); }
+  .tool.active{ border-color:var(--sun); background:rgba(255,180,84,0.14); }
+  .tool.active svg{ color:var(--sun); }
+  .tool:active{ transform:scale(0.94); }
+
+  .toast{
+    position:fixed; top:150px; left:50%; transform:translateX(-50%) translateY(-8px);
+    font-family:'Cinzel', serif;
+    font-size:13.5px; letter-spacing:0.4px;
+    color:var(--sun);
+    background:rgba(5,6,15,0.75);
+    padding:9px 18px; border-radius:20px;
+    border:1px solid rgba(255,180,84,0.3);
+    opacity:0; pointer-events:none;
+    transition:opacity 0.6s ease, transform 0.6s ease;
+    z-index:8; white-space:nowrap;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .setup-banner{
+    position:fixed; left:0; right:0; bottom:0;
+    background:rgba(5,6,15,0.92);
+    border-top:1px solid rgba(255,180,84,0.3);
+    padding:10px 16px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px; color:var(--ink);
+    text-align:center; z-index:20; line-height:1.6;
+  }
+  .setup-banner button{
+    margin-left:12px; background:transparent; color:var(--ink); opacity:0.6;
+    border:none; text-decoration:underline; font-size:10.5px; cursor:pointer;
+  }
+  .loading{
+    position:fixed; inset:0; background:var(--void);
+    display:flex; align-items:center; justify-content:center;
+    z-index:50; font-family:'Cinzel',serif; letter-spacing:2px;
+    color:var(--ink); opacity:0.6; font-size:13px; text-transform:uppercase;
+    transition:opacity 0.6s ease;
+  }
+
+  @media (max-width:560px){
+    .brand{ font-size:17px; }
+    .hint{ font-size:11px; top:88px; }
+    .tool{ width:44px; height:44px; }
+    .tool svg{ width:16px; height:16px; }
+    .tool span{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="loading" id="loading">shaping the void&hellip;</div>
+
+<canvas id="scene"></canvas>
+
+<div class="topbar">
+  <div class="brand">Worldmakers<small>a shared planet, sculpted by strangers</small></div>
+  <div class="status">
+    <div class="stargazers" id="presenceCount">&mdash; makers here now</div>
+    <button class="icon-btn" id="muteBtn" title="Toggle ambient sound" aria-label="Toggle ambient sound">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+    </button>
+  </div>
+</div>
+
+<div class="hint" id="hint">Click to raise water into land. Drag to sculpt further. Right-click or two fingers to look around the world. Scroll to draw closer.</div>
+
+<div class="toolbar">
+  <button class="tool" data-tool="water" title="Water">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5s6 7 6 11.5a6 6 0 1 1-12 0c0-4.5 6-11.5 6-11.5z"></path></svg>
+    <span>Water</span>
+  </button>
+  <button class="tool" data-tool="sand" title="Beach">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18c3-4 6 2 9-1s6 2 11-2"></path><circle cx="12" cy="7" r="3.2"></circle></svg>
+    <span>Beach</span>
+  </button>
+  <button class="tool active" data-tool="grass" title="Grassland">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V11c0-2 1.5-4 3-4"></path><path d="M12 20V9c0-2.5 1.8-5 4-5"></path><path d="M18 20v-7c0-1.8 1-3 2-3.5"></path></svg>
+    <span>Grass</span>
+  </button>
+  <button class="tool" data-tool="forest" title="Forest">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 7 10h2.5L6 16h4v6h4v-6h4l-3.5-6H17z"></path></svg>
+    <span>Forest</span>
+  </button>
+  <button class="tool" data-tool="mountain" title="Mountain">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 9.5 6l3 5.5L15 8l6 10z"></path></svg>
+    <span>Peaks</span>
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="buildInfo" style="position:fixed;bottom:10px;left:14px;font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.5px;color:#8FE3CF;opacity:0.35;z-index:5;pointer-events:none;"></div>
+
+<script type="module">
+/* =============================================================================
+   WORLDMAKERS
+   A collaborative low-poly planet. Every visitor sees the same world and can
+   sculpt it: raise land from the sea, grow forests, lift mountains. Changes
+   sync in real time through Firebase (or run purely locally in demo mode).
+
+   HOW TO GO LIVE:
+   1. Create a free project at https://console.firebase.google.com
+   2. Build a Realtime Database (test mode to start).
+   3. Project settings -> Your apps -> Web app -> copy the firebaseConfig.
+   4. Paste it into FIREBASE_CONFIG below and set DEMO_MODE = false.
+   5. Apply the security rules from README.md before publishing.
+   ============================================================================= */
+
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const DEMO_MODE = true; // <-- set to false once FIREBASE_CONFIG below is filled in
+
+const FIREBASE_CONFIG = {
+  apiKey: "PASTE_ME",
+  authDomain: "PASTE_ME.firebaseapp.com",
+  databaseURL: "https://PASTE_ME-default-rtdb.firebaseio.com",
+  projectId: "PASTE_ME",
+  storageBucket: "PASTE_ME.appspot.com",
+  messagingSenderId: "PASTE_ME",
+  appId: "PASTE_ME"
+};
+
+/* ------------------------------- Session identity ------------------------------- */
+
+const ADJECTIVES = ['Quiet','Ancient','Gentle','Restless','Patient','Distant','Curious','Silent','Nameless','Faraway'];
+const NOUNS = ['Maker','Sculptor','Gardener','Architect','Shaper','Cartographer','Watcher','Builder','Wanderer','Keeper'];
+
+function getAlias(){
+  let a = localStorage.getItem('wm_alias');
+  if(!a){
+    a = ADJECTIVES[Math.floor(Math.random()*ADJECTIVES.length)] + ' ' + NOUNS[Math.floor(Math.random()*NOUNS.length)];
+    localStorage.setItem('wm_alias', a);
+  }
+  return a;
+}
+function getSessionId(){
+  let id = sessionStorage.getItem('wm_session');
+  if(!id){
+    id = 'sg_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+    sessionStorage.setItem('wm_session', id);
+  }
+  return id;
+}
+const ALIAS = getAlias();
+const SESSION_ID = getSessionId();
+
+/* ------------------------------------ Backend ------------------------------------
+   backend.applyTileUpdates(obj)   obj: { [faceIndex]: {biome,by,t} | null }
+   backend.onTileUpsert(cb)        cb(faceIndex, data)
+   backend.onTileRemoved(cb)       cb(faceIndex)
+   backend.onPresence(cb)          cb(count)
+------------------------------------------------------------------------------------ */
+
+let backend;
+
+if(!DEMO_MODE){
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const {
+    getDatabase, ref, update, onChildAdded, onChildChanged, onChildRemoved,
+    onValue, onDisconnect, set, serverTimestamp
+  } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+
+  const app = initializeApp(FIREBASE_CONFIG);
+  const db = getDatabase(app);
+
+  const presenceRef = ref(db, 'presence/' + SESSION_ID);
+  onValue(ref(db, '.info/connected'), (snap) => {
+    if(snap.val() === true){
+      set(presenceRef, { t: serverTimestamp() });
+      onDisconnect(presenceRef).remove();
+    }
+  });
+
+  backend = {
+    applyTileUpdates(obj){
+      const patch = {};
+      for(const k in obj) patch[k] = obj[k];
+      return update(ref(db, 'tiles'), patch);
+    },
+    onTileUpsert(cb){
+      onChildAdded(ref(db,'tiles'), s => cb(Number(s.key), s.val()));
+      onChildChanged(ref(db,'tiles'), s => cb(Number(s.key), s.val()));
+    },
+    onTileRemoved(cb){ onChildRemoved(ref(db,'tiles'), s => cb(Number(s.key))); },
+    onPresence(cb){ onValue(ref(db,'presence'), s => cb(Object.keys(s.val()||{}).length)); }
+  };
+
+} else {
+  const store = {};
+  const listeners = { upsert:[], removed:[], presence:[] };
+  let fakePresence = 1 + Math.floor(Math.random()*4);
+
+  function seed(){
+    // a small starting continent so the world doesn't look totally empty
+    const seedFaces = [];
+    for(let i=0;i<26;i++) seedFaces.push(1500 + i*7);
+    seedFaces.forEach((f,i) => {
+      const biome = i % 5 === 0 ? 'mountain' : (i % 3 === 0 ? 'forest' : 'grass');
+      store[f] = { biome, by: 'a distant maker', t: Date.now() - Math.random()*1000*60*60*24*2 };
+    });
+  }
+  seed();
+
+  backend = {
+    applyTileUpdates(obj){
+      for(const k in obj){
+        const idx = Number(k);
+        if(obj[k] === null){ delete store[idx]; listeners.removed.forEach(cb=>cb(idx)); }
+        else { store[idx] = obj[k]; listeners.upsert.forEach(cb=>cb(idx, obj[k])); }
+      }
+      return Promise.resolve();
+    },
+    onTileUpsert(cb){ listeners.upsert.push(cb); for(const k in store) cb(Number(k), store[k]); },
+    onTileRemoved(cb){ listeners.removed.push(cb); },
+    onPresence(cb){
+      listeners.presence.push(cb); cb(fakePresence);
+      setInterval(() => { fakePresence = Math.max(1, fakePresence + (Math.random()<0.5?-1:1)); cb(fakePresence); }, 9000);
+    }
+  };
+
+  const banner = document.createElement('div');
+  banner.className = 'setup-banner';
+  banner.innerHTML = 'Running in <strong>demo mode</strong> — this world lives only in your browser. Connect your own free Firebase project to make it truly shared. See README.md. <button id="dismissBanner">dismiss</button>';
+  // document.body.appendChild(banner);
+  // document.getElementById('dismissBanner').addEventListener('click', () => banner.remove());
+}
+
+/* --------------------------------- Renderer / scene -------------------------------- */
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060f);
+scene.fog = new THREE.FogExp2(0x05060f, 0.0035);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 500);
+
+function resize(){
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  composer.setSize(innerWidth, innerHeight);
+}
+
+/* ----------------------------------- Starfield ----------------------------------- */
+
+(function buildStars(){
+  const N = 2400;
+  const positions = new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    const r = 120 + Math.random()*260;
+    const theta = Math.random()*Math.PI*2;
+    const phi = Math.acos(2*Math.random()-1);
+    positions[i*3]   = r*Math.sin(phi)*Math.cos(theta);
+    positions[i*3+1] = r*Math.cos(phi);
+    positions[i*3+2] = r*Math.sin(phi)*Math.sin(theta);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  const mat = new THREE.PointsMaterial({ color:0xdfe6ff, size:1.1, sizeAttenuation:true, transparent:true, opacity:0.85 });
+  scene.add(new THREE.Points(geo, mat));
+})();
+
+/* ------------------------------------- Lighting ------------------------------------ */
+
+const sunLight = new THREE.DirectionalLight(0xfff0d8, 1.5);
+sunLight.position.set(45, 32, 22);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2560,2560);
+sunLight.shadow.camera.left = -12; sunLight.shadow.camera.right = 12;
+sunLight.shadow.camera.top = 12; sunLight.shadow.camera.bottom = -12;
+sunLight.shadow.camera.near = 20; sunLight.shadow.camera.far = 90;
+sunLight.shadow.bias = -0.0015;
+scene.add(sunLight);
+
+scene.add(new THREE.HemisphereLight(0x3a4a7a, 0x0a0810, 0.35));
+
+// visible sun disc, glowing via bloom
+const sunSprite = new THREE.Mesh(
+  new THREE.SphereGeometry(3, 16, 16),
+  new THREE.MeshBasicMaterial({ color:0xffdca0 })
+);
+sunSprite.position.copy(sunLight.position).multiplyScalar(1.6);
+scene.add(sunSprite);
+
+/* -------------------------------------- Planet -------------------------------------- */
+
+const R = 6;
+const DETAIL = 160; // 20*(detail+1)^2 = 518,420 triangular tiles (~10x more)
+
+let geometry = new THREE.IcosahedronGeometry(R, DETAIL);
+geometry = geometry.toNonIndexed();
+const posAttr = geometry.attributes.position;
+const vertCount = posAttr.count;
+const faceCount = vertCount/3;
+
+const baseDir = new Float32Array(vertCount*3);
+for(let v=0; v<vertCount; v++){
+  const x=posAttr.getX(v), y=posAttr.getY(v), z=posAttr.getZ(v);
+  const len = Math.hypot(x,y,z) || 1;
+  baseDir[v*3]=x/len; baseDir[v*3+1]=y/len; baseDir[v*3+2]=z/len;
+}
+
+const colorAttr = new THREE.Float32BufferAttribute(new Float32Array(vertCount*3), 3);
+geometry.setAttribute('color', colorAttr);
+const normalAttr = geometry.attributes.normal;
+let trackingRanges = false; // stays false during the one-time initial full-planet paint (bulk upload is cheaper there); true afterward, for precise per-tile partial uploads
+function markDirtyRange(attr, start, count){
+  if(typeof attr.addUpdateRange === 'function') attr.addUpdateRange(start, count);
+  // else: no partial-update support in this three.js build — needsUpdate=true below will just re-upload the whole buffer
+}
+
+function updateFaceNormal(i){
+  const i0=i*3, i1=i*3+1, i2=i*3+2;
+  const x0=posAttr.getX(i0), y0=posAttr.getY(i0), z0=posAttr.getZ(i0);
+  const x1=posAttr.getX(i1), y1=posAttr.getY(i1), z1=posAttr.getZ(i1);
+  const x2=posAttr.getX(i2), y2=posAttr.getY(i2), z2=posAttr.getZ(i2);
+  const ax=x1-x0, ay=y1-y0, az=z1-z0;
+  const bx=x2-x0, by=y2-y0, bz=z2-z0;
+  let nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+  const len = Math.hypot(nx,ny,nz) || 1;
+  nx/=len; ny/=len; nz/=len;
+  normalAttr.setXYZ(i0,nx,ny,nz);
+  normalAttr.setXYZ(i1,nx,ny,nz);
+  normalAttr.setXYZ(i2,nx,ny,nz);
+  if(trackingRanges) markDirtyRange(normalAttr, i0*3, 9); // only re-upload these 9 floats (3 vertices), not the whole 4.6M-float buffer
+}
+
+const biomeArr = new Array(faceCount).fill('water');
+const faceCentroidBase = new Float32Array(faceCount*3);
+const faceCentroidDirArr = new Float32Array(faceCount*3); // flat storage: avoids 500k+ Vector3 object allocations at high tile counts
+for(let i=0;i<faceCount;i++){
+  let dx=0,dy=0,dz=0;
+  for(let k=0;k<3;k++){
+    const v=i*3+k;
+    dx += baseDir[v*3]; dy += baseDir[v*3+1]; dz += baseDir[v*3+2];
+  }
+  const len = Math.hypot(dx,dy,dz) || 1;
+  dx/=len; dy/=len; dz/=len;
+  faceCentroidDirArr[i*3]=dx; faceCentroidDirArr[i*3+1]=dy; faceCentroidDirArr[i*3+2]=dz;
+  faceCentroidBase[i*3]=dx*R; faceCentroidBase[i*3+1]=dy*R; faceCentroidBase[i*3+2]=dz*R;
+}
+const _faceDirTemp = new THREE.Vector3(); // reused scratch vector, avoids per-call allocation
+function faceCentroidDir(i){
+  return _faceDirTemp.set(faceCentroidDirArr[i*3], faceCentroidDirArr[i*3+1], faceCentroidDirArr[i*3+2]);
+}
+
+function hashIndex(i, salt){
+  const s = salt ? i*127.1 + salt*311.7 : i*127.1;
+  const x = Math.sin(s)*43758.5453123;
+  return x - Math.floor(x);
+}
+
+function hexToRgb01(hex){
+  const n = parseInt(hex.slice(1),16);
+  return [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
+}
+function lerpRgb(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+
+const PALETTE = {
+  water:   [hexToRgb01('#123a5e'), hexToRgb01('#1f5c8c')],
+  sand:    [hexToRgb01('#d9c79a'), hexToRgb01('#e8d7a8')],
+  grass:   [hexToRgb01('#3f6e34'), hexToRgb01('#5a9146')],
+  forest:  [hexToRgb01('#203a1a'), hexToRgb01('#2d4f24')],
+  rock:    [hexToRgb01('#6e6a63'), hexToRgb01('#8a857c')],
+  snow:    [hexToRgb01('#e6ebf0'), hexToRgb01('#ffffff')]
+};
+
+function biomeVisual(biome, h){
+  switch(biome){
+    case 'sand':   return { mul: 1.008, color: lerpRgb(...PALETTE.sand, h) };
+    case 'grass':  return { mul: 1.03,  color: lerpRgb(...PALETTE.grass, h) };
+    case 'forest': return { mul: 1.05,  color: lerpRgb(...PALETTE.forest, h) };
+    case 'mountain': {
+      const peak = h > 0.62;
+      const mul = 1.11 + h*0.09;
+      return { mul, color: peak ? lerpRgb(...PALETTE.snow, (h-0.62)/0.38) : lerpRgb(...PALETTE.rock, h) };
+    }
+    default: return { mul: 0.975, color: lerpRgb(...PALETTE.water, h) }; // water
+  }
+}
+
+function paintFace(i, biome){
+  biomeArr[i] = biome;
+  const h = hashIndex(i);
+  const vis = biomeVisual(biome, h);
+  for(let k=0;k<3;k++){
+    const v = i*3+k;
+    const dx=baseDir[v*3], dy=baseDir[v*3+1], dz=baseDir[v*3+2];
+    const rad = R*vis.mul;
+    posAttr.setXYZ(v, dx*rad, dy*rad, dz*rad);
+    colorAttr.setXYZ(v, vis.color[0], vis.color[1], vis.color[2]);
+  }
+  if(trackingRanges){
+    markDirtyRange(posAttr, i*9, 9);
+    markDirtyRange(colorAttr, i*9, 9);
+  }
+  updateFaceNormal(i);
+}
+for(let i=0;i<faceCount;i++) paintFace(i, 'water');
+posAttr.needsUpdate = true; colorAttr.needsUpdate = true; normalAttr.needsUpdate = true;
+trackingRanges = true; // from here on, edits are incremental — track precise per-tile ranges instead of re-uploading everything
+
+const landMaterial = new THREE.MeshStandardMaterial({ vertexColors:true, flatShading:true, roughness:0.85, metalness:0.02 });
+const landMesh = new THREE.Mesh(geometry, landMaterial);
+landMesh.castShadow = true;
+landMesh.receiveShadow = true;
+scene.add(landMesh);
+
+/* ---------------------------------------- Ocean --------------------------------------- */
+
+const oceanGeo = new THREE.IcosahedronGeometry(R*0.985, DETAIL); // matches land tile density for a smoother-looking sea
+const oceanMat = new THREE.MeshStandardMaterial({ color:0x1c5c8c, roughness:0.25, metalness:0.15 });
+
+// The gentle "breathing" wave used to be recomputed on the CPU for every
+// vertex, every frame — fine at low resolution, but at hundreds of
+// thousands of vertices that alone was enough to stall the frame. Moving
+// the same displacement into the vertex shader makes it effectively free,
+// no matter how high-res the ocean gets.
+oceanMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uTime = { value: 0 };
+  shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `
+    #include <begin_vertex>
+    vec3 waveDir = normalize(position);
+    float wave = sin((waveDir.x*2.2 + waveDir.z*1.6)*3.0 + uTime*0.6) * 0.012 + sin(waveDir.y*4.0 + uTime*0.4) * 0.008;
+    transformed += waveDir * wave;
+    `
+  );
+  oceanMat.userData.shader = shader;
+};
+
+const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+oceanMesh.receiveShadow = true;
+scene.add(oceanMesh);
+
+/* -------------------------------------- Atmosphere ------------------------------------- */
+
+const atmoMat = new THREE.ShaderMaterial({
+  uniforms: { glowColor: { value: new THREE.Color(0x6fe3d0) } },
+  vertexShader: `
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    void main(){
+      vNormal = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vViewDir = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    uniform vec3 glowColor;
+    void main(){
+      /* abs() keeps this a thin rim on both the near and far side of the
+         BackSide shell, instead of lighting up the whole back hemisphere */
+      float rim = 1.0 - abs(dot(vNormal, vViewDir));
+      float intensity = pow(clamp(rim, 0.0, 1.0), 4.0);
+      gl_FragColor = vec4(glowColor, intensity * 0.45);
+    }
+  `,
+  side: THREE.BackSide,
+  blending: THREE.AdditiveBlending,
+  transparent: true,
+  depthWrite: false
+});
+const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(R*1.08, 48, 48), atmoMat);
+scene.add(atmoMesh);
+
+/* ---------------------------------------- Trees ---------------------------------------- */
+
+const MAX_TREES = 40000; // safety cap — even if most of the planet becomes forest, this keeps frame rate healthy
+const treeGeo = new THREE.ConeGeometry(0.14, 0.42, 6);
+treeGeo.translate(0, 0.21, 0);
+const treeMat = new THREE.MeshStandardMaterial({ color:0x1f3d17, flatShading:true, roughness:0.9 });
+const treeMesh = new THREE.InstancedMesh(treeGeo, treeMat, MAX_TREES);
+treeMesh.castShadow = true;
+treeMesh.count = 0;
+scene.add(treeMesh);
+
+const forestFaces = new Set();
+const dummy = new THREE.Object3D();
+const UP = new THREE.Vector3(0,1,0);
+
+function rebuildTrees(){
+  let idx = 0;
+  for(const f of forestFaces){
+    if(idx >= MAX_TREES) break;
+    const dir = faceCentroidDir(f);
+    const h = hashIndex(f, 3);
+    const vis = biomeVisual('forest', hashIndex(f));
+    const surfaceR = R*vis.mul;
+    dummy.position.copy(dir).multiplyScalar(surfaceR + 0.02);
+    dummy.quaternion.setFromUnitVectors(UP, dir);
+    const scale = 0.7 + h*0.6;
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    treeMesh.setMatrixAt(idx, dummy.matrix);
+    idx++;
+  }
+  treeMesh.count = idx;
+  treeMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ------------------------------------- Post-processing ---------------------------------- */
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.62);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+resize();
+addEventListener('resize', resize);
+
+/* ------------------------------------- Camera orbit -------------------------------------- */
+
+let theta = Math.PI*0.28, phi = Math.PI*0.42, camDist = 16;
+const minPhi = Math.PI*0.12, maxPhi = Math.PI*0.85;
+const minDist = 9.5, maxDist = 32;
+let lastInteraction = performance.now();
+
+function updateCamera(){
+  const x = camDist*Math.sin(phi)*Math.sin(theta);
+  const y = camDist*Math.cos(phi);
+  const z = camDist*Math.sin(phi)*Math.cos(theta);
+  camera.position.set(x,y,z);
+  camera.lookAt(0,0,0);
+}
+updateCamera();
+
+/* ---------------------------------------- Interaction ------------------------------------- */
+
+const raycaster = new THREE.Raycaster();
+const activePointers = new Map();
+let mode = null;
+let lastOrbitMid = null;
+let currentTool = 'grass';
+
+document.querySelectorAll('.tool').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool = btn.dataset.tool;
+  });
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function ndc(x,y){ return new THREE.Vector2((x/innerWidth)*2-1, -(y/innerHeight)*2+1); }
+
+const BRUSH_R = R*0.02; // smaller still — paint fewer tiles per click/drag
+const BRUSH_R2 = BRUSH_R*BRUSH_R;
+let pendingVisual = new Set();
+let pendingRemote = {};
+
+// Spatial hash over face centroids so a brush stroke only checks nearby
+// tiles instead of scanning all 327k of them — built once at startup.
+const gridCell = BRUSH_R; // cell size >= brush radius guarantees a 3x3x3 neighbor search is sufficient
+const spatialGrid = new Map();
+function cellKey(x,y,z){
+  return Math.floor(x/gridCell)+'_'+Math.floor(y/gridCell)+'_'+Math.floor(z/gridCell);
+}
+for(let i=0;i<faceCount;i++){
+  const key = cellKey(faceCentroidBase[i*3], faceCentroidBase[i*3+1], faceCentroidBase[i*3+2]);
+  let bucket = spatialGrid.get(key);
+  if(!bucket){ bucket = []; spatialGrid.set(key, bucket); }
+  bucket.push(i);
+}
+
+function setTile(i, biome){
+  const prevBiome = biomeArr[i];
+  if(prevBiome === biome) return;
+  paintFace(i, biome);
+  pendingVisual.add(i);
+
+  if(prevBiome === 'forest') forestFaces.delete(i);
+  if(biome === 'forest') forestFaces.add(i);
+
+  pendingRemote[i] = biome === 'water' ? null : { biome, by: ALIAS.toLowerCase(), t: Date.now() };
+}
+
+function paintAt(point){
+  const cx = Math.floor(point.x/gridCell), cy = Math.floor(point.y/gridCell), cz = Math.floor(point.z/gridCell);
+  for(let ox=-1; ox<=1; ox++){
+    for(let oy=-1; oy<=1; oy++){
+      for(let oz=-1; oz<=1; oz++){
+        const bucket = spatialGrid.get((cx+ox)+'_'+(cy+oy)+'_'+(cz+oz));
+        if(!bucket) continue;
+        for(const i of bucket){
+          const dx = faceCentroidBase[i*3]-point.x, dy = faceCentroidBase[i*3+1]-point.y, dz = faceCentroidBase[i*3+2]-point.z;
+          if(dx*dx+dy*dy+dz*dz <= BRUSH_R2) setTile(i, currentTool);
+        }
+      }
+    }
+  }
+}
+
+// Painting only needs an approximate point on the globe (the spatial hash
+// grid does the precise "which tiles are nearby" work from there), so we
+// intersect against a simple analytic sphere instead of raycasting all
+// 518,420 individual triangles — O(1) instead of O(faceCount), which is
+// what was actually causing the freeze on every click and drag.
+const hitSphere = new THREE.Sphere(new THREE.Vector3(0,0,0), R);
+const _hitPoint = new THREE.Vector3();
+function raycastPlanetPoint(clientX, clientY){
+  raycaster.setFromCamera(ndc(clientX,clientY), camera);
+  return raycaster.ray.intersectSphere(hitSphere, _hitPoint); // returns the point, or null if the ray misses the globe entirely
+}
+
+function raycastPaint(clientX, clientY){
+  const hit = raycastPlanetPoint(clientX, clientY);
+  if(hit) paintAt(hit);
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  lastInteraction = performance.now();
+
+  if(activePointers.size >= 2){
+    mode = 'orbit';
+    const pts = [...activePointers.values()];
+    lastOrbitMid = { x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2 };
+  } else if(e.button === 2){
+    mode = 'orbit';
+    lastOrbitMid = { x:e.clientX, y:e.clientY };
+  } else {
+    // left-click/single-touch: paint if it lands on the planet, otherwise
+    // treat it as "grab the sky" and orbit — a reliable fallback alongside
+    // right-click/two-finger drag, in case those are unavailable.
+    const hit = raycastPlanetPoint(e.clientX, e.clientY);
+    if(hit){
+      mode = 'paint';
+      paintAt(hit);
+    } else {
+      mode = 'orbit';
+      lastOrbitMid = { x:e.clientX, y:e.clientY };
+    }
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if(!activePointers.has(e.pointerId)) return;
+  activePointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  lastInteraction = performance.now();
+
+  if(mode === 'paint' && activePointers.size === 1){
+    raycastPaint(e.clientX, e.clientY);
+  } else if(mode === 'orbit'){
+    const pts = [...activePointers.values()];
+    const mid = pts.length === 2 ? { x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2 } : pts[0];
+    const dx = mid.x - lastOrbitMid.x, dy = mid.y - lastOrbitMid.y;
+    theta -= dx*0.0055;
+    phi = Math.min(maxPhi, Math.max(minPhi, phi - dy*0.0055));
+    lastOrbitMid = mid;
+  }
+});
+
+function endPointer(e){
+  activePointers.delete(e.pointerId);
+  if(activePointers.size === 0){ mode = null; lastOrbitMid = null; }
+  else { mode = null; lastOrbitMid = null; } // simplest: require a fresh press after any release
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camDist = Math.min(maxDist, Math.max(minDist, camDist + e.deltaY*0.012));
+}, { passive:false });
+
+/* -------------------------------------- Remote sync -------------------------------------- */
+
+backend.onTileUpsert((i, data) => {
+  if(i == null || i < 0 || i >= faceCount) return;
+  if(biomeArr[i] === data.biome) return;
+  paintFace(i, data.biome);
+  pendingVisual.add(i);
+  if(data.biome === 'forest') forestFaces.add(i); else forestFaces.delete(i);
+});
+backend.onTileRemoved((i) => {
+  if(i == null || i < 0 || i >= faceCount) return;
+  paintFace(i, 'water');
+  pendingVisual.add(i);
+  forestFaces.delete(i);
+});
+backend.onPresence((count) => {
+  document.getElementById('presenceCount').textContent =
+    count + (count === 1 ? ' maker here now' : ' makers here now');
+});
+
+setInterval(() => {
+  if(Object.keys(pendingRemote).length){
+    backend.applyTileUpdates(pendingRemote);
+    pendingRemote = {};
+  }
+}, 160);
+
+/* ----------------------------------------- Audio ------------------------------------------ */
+
+let audioCtx = null, padGain = null, muted = true;
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  padGain = audioCtx.createGain();
+  padGain.gain.value = 0;
+  padGain.connect(audioCtx.destination);
+  const notes = [65.41, 98.00, 130.81, 164.81]; // low, deep, epic pad
+  notes.forEach((freq,i) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    const g = audioCtx.createGain(); g.gain.value = 0.07;
+    const lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.04 + i*0.008;
+    const lfoGain = audioCtx.createGain(); lfoGain.gain.value = 0.035;
+    lfo.connect(lfoGain); lfoGain.connect(g.gain);
+    osc.connect(g); g.connect(padGain);
+    osc.start(); lfo.start();
+  });
+}
+document.getElementById('muteBtn').addEventListener('click', () => {
+  initAudio();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  muted = !muted;
+  padGain.gain.linearRampToValueAtTime(muted ? 0 : 1, audioCtx.currentTime + 1.4);
+  document.getElementById('muteBtn').style.opacity = muted ? '0.5' : '1';
+});
+
+/* ----------------------------------------- Toast ------------------------------------------- */
+
+let toastedMilestones = new Set();
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._h);
+  showToast._h = setTimeout(() => t.classList.remove('show'), 3000);
+}
+function checkMilestones(){
+  const shaped = biomeArr.filter(b => b !== 'water').length;
+  const milestone = Math.floor(shaped/250)*250;
+  if(milestone > 0 && !toastedMilestones.has(milestone)){
+    toastedMilestones.add(milestone);
+    showToast(milestone + ' tiles have been shaped so far.');
+  }
+}
+
+/* ------------------------------------------ Render loop ------------------------------------ */
+
+const clock = new THREE.Clock();
+let lastMilestoneCheck = 0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const t = clock.getElapsedTime();
+
+  if(activePointers.size === 0 && performance.now() - lastInteraction > 2200){
+    theta += dt*0.035;
+  }
+  updateCamera();
+
+  // gentle breathing ocean — now handled entirely in the vertex shader
+  if(oceanMat.userData.shader) oceanMat.userData.shader.uniforms.uTime.value = t;
+
+  if(pendingVisual.size){
+    posAttr.needsUpdate = true;
+    colorAttr.needsUpdate = true;
+    normalAttr.needsUpdate = true;
+    rebuildTrees();
+    pendingVisual.clear();
+  }
+
+  lastMilestoneCheck += dt;
+  if(lastMilestoneCheck > 2){ checkMilestones(); lastMilestoneCheck = 0; }
+
+  composer.render();
+}
+
+document.getElementById('buildInfo').textContent = faceCount.toLocaleString() + ' tiles \u00b7 build ' + DETAIL;
+document.getElementById('loading').style.opacity = '0';
+setTimeout(() => document.getElementById('loading').remove(), 700);
+animate();
+</script>
+</body>
 </html>
